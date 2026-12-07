@@ -35,16 +35,37 @@ interface TopWindow {
   time?: "hour" | "day" | "week" | "month" | "year" | "all";
 }
 
-function sortToReddit(sort: string | undefined): {
+/**
+ * Lemmy sends top periods as `sort: "top"` plus `time_range_seconds`. Reddit
+ * only knows hour/day/week/month/year/all, so pick the closest bucket.
+ */
+function secondsToWindow(seconds: number | undefined): TopWindow["time"] {
+  if (!seconds || seconds <= 0) return "all";
+  if (seconds <= 60 * 60) return "hour";
+  if (seconds <= 60 * 60 * 6) return "day";
+  if (seconds <= 60 * 60 * 24) return "day";
+  if (seconds <= 60 * 60 * 24 * 7) return "week";
+  if (seconds <= 60 * 60 * 24 * 31) return "month";
+  return "year";
+}
+
+function sortToReddit(
+  sort: string | undefined,
+  timeRangeSeconds?: number,
+): {
   listing: string;
   window?: TopWindow["time"];
 } {
   switch ((sort ?? "").toLowerCase()) {
     case "new":
+    case "new_comments":
     case "newcomments":
       return { listing: "new" };
     case "old":
       return { listing: "new" };
+    case "most_comments":
+    case "mostcomments":
+      return { listing: "comments" };
     case "topday":
       return { listing: "top", window: "day" };
     case "topweek":
@@ -54,9 +75,9 @@ function sortToReddit(sort: string | undefined): {
     case "topyear":
       return { listing: "top", window: "year" };
     case "topall":
-    case "top":
-    case "mostcomments":
       return { listing: "top", window: "all" };
+    case "top":
+      return { listing: "top", window: secondsToWindow(timeRangeSeconds) };
     case "controversial":
       return { listing: "controversial" };
     case "active":
@@ -253,7 +274,10 @@ export class RedditClient {
   // MARK: Posts
 
   async getPosts(payload: any, options?: any): Promise<any> {
-    const { listing, window } = sortToReddit(payload?.sort);
+    const { listing, window } = sortToReddit(
+      payload?.sort,
+      payload?.time_range_seconds,
+    );
 
     const community = cleanName(payload?.community_name);
 
@@ -391,7 +415,11 @@ export class RedditClient {
   }
 
   async listCommunities(payload: any, options?: any): Promise<any> {
-    const response = await redditGet<any>("/subreddits/popular.json", {
+    const listing = String(payload?.sort ?? "").toLowerCase() === "new"
+      ? "new"
+      : "popular";
+
+    const response = await redditGet<any>(`/subreddits/${listing}.json`, {
       signal: options?.signal,
       query: {
         limit: Math.min(payload?.limit ?? 50, LISTING_LIMIT),
@@ -453,9 +481,25 @@ export class RedditClient {
 
     if (saved || liked) return { data: [], next_page: undefined };
 
+    const { listing, window } = sortToReddit(
+      payload?.sort,
+      payload?.time_range_seconds,
+    );
+
+    // Reddit user listings take the sort as a parameter, not a path segment.
+    const userSort = ["new", "top", "controversial", "comments"].includes(
+      listing,
+    )
+      ? listing === "comments"
+        ? "top"
+        : listing
+      : "hot";
+
     const response = await redditGet<any>(`/user/${name}/submitted.json`, {
       signal: options?.signal,
       query: {
+        sort: userSort,
+        t: window,
         limit: Math.min(payload?.limit ?? 25, LISTING_LIMIT),
         after: payload?.page_cursor ?? undefined,
         raw_json: 1,
