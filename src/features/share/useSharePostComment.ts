@@ -21,7 +21,7 @@ import {
 } from "#/helpers/toastMessages";
 import { parseUrl } from "#/helpers/url";
 import useAppToast from "#/helpers/useAppToast";
-import { getClient } from "#/services/client";
+import { getClient, isRedditInstance } from "#/services/client";
 import { OPostCommentShareType } from "#/services/db/types";
 import { useAppSelector } from "#/store";
 
@@ -65,6 +65,11 @@ export function useSharePostComment(itemView: PostView | CommentView) {
 
   async function shareInstance(instance: string) {
     const item = isPost(itemView) ? itemView.post : itemView.comment;
+
+    // Reddit has no Lemmy-style post paths; ap_id is already the permalink.
+    if (isRedditInstance(instance) || instance.endsWith("reddit.com")) {
+      return share(item.ap_id);
+    }
     const buildLink = isPost(itemView)
       ? buildLemmyPostLink
       : buildLemmyCommentLink;

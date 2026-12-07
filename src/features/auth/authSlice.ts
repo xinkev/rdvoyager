@@ -55,11 +55,20 @@ interface AuthState {
   connectedInstance: string;
 }
 
+/**
+ * This build is Reddit-only: seed a guest handle and never show the Lemmy
+ * server picker or login form.
+ */
+const REDDIT_GUEST: CredentialStoragePayload = {
+  accounts: [{ handle: "reddit" }],
+  activeHandle: "reddit",
+};
+
 const initialState: (connectedInstance?: string) => AuthState = (
   connectedInstance = import.meta.env.MODE === "test" ? getDefaultServer() : "",
 ) => ({
-  accountData: getCredentialsFromStorage(),
-  connectedInstance,
+  accountData: getCredentialsFromStorage() ?? REDDIT_GUEST,
+  connectedInstance: connectedInstance || "reddit",
 });
 
 export const authSlice = createSlice({

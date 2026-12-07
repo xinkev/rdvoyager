@@ -3,7 +3,8 @@ import React, { useEffect, useState } from "react";
 
 import { getPlatform } from "#/helpers/device";
 
-const DEFAULT_LEMMY_SERVERS = getCustomDefaultServers() ?? ["lemmy.zip"];
+// Reddit-only build: the app boots straight into reddit.com.
+const DEFAULT_LEMMY_SERVERS = getCustomDefaultServers() ?? ["reddit"];
 
 let _customServers = DEFAULT_LEMMY_SERVERS;
 

@@ -36,25 +36,22 @@ export default function BlocksSettingsPage() {
       state.settings.blocks.keywords.length,
   );
 
-  const content = (() => {
-    if (!localUser)
-      return (
-        <IonContent scrollY={false} color="light-bg">
-          <CenteredSpinner />
-        </IonContent>
-      );
-
-    return (
-      <AppContent scrollY color="light-bg">
-        <FilterNsfw />
-        <BlockedCommunities />
-        <BlockedUsers />
-        <BlockedInstances />
-        <FilteredKeywords />
-        <FilteredWebsites />
-      </AppContent>
-    );
-  })();
+  // Reddit mode has no logged-in account, so server-side blocks do not exist.
+  // The local filters still apply, so never gate the page behind a login.
+  const content = (
+    <AppContent scrollY color="light-bg">
+      <FilterNsfw />
+      {localUser && (
+        <>
+          <BlockedCommunities />
+          <BlockedUsers />
+          <BlockedInstances />
+        </>
+      )}
+      <FilteredKeywords />
+      <FilteredWebsites />
+    </AppContent>
+  );
 
   const page = (
     <AppPage>

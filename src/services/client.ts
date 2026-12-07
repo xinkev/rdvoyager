@@ -3,9 +3,25 @@ import { ThreadiverseClient } from "threadiverse";
 import { getPlatform, isAndroid } from "#/helpers/device";
 
 import platformFetch from "./platformFetch";
+import { RedditClient } from "./reddit/client";
 
 // Also hardcoded in capacitor.config.ts appendUserAgent (can't import there)
 export const USER_AGENT = "VoyagerApp/1.0";
+
+/**
+ * The app is Reddit-only in this build, so a single synthetic "instance"
+ * stands in for reddit.com.
+ */
+export function isRedditInstance(url: string | undefined): boolean {
+  if (!url) return false;
+
+  return (
+    url === "reddit" ||
+    url === "www.reddit.com" ||
+    url === "reddit.com" ||
+    url === "old.reddit.com"
+  );
+}
 
 export function buildBaseHeaders({
   android,
@@ -32,6 +48,10 @@ const BASE_HEADERS = buildBaseHeaders({
 });
 
 export function buildBaseClientUrl(url: string): string {
+  if (isRedditInstance(url)) {
+    return "https://www.reddit.com";
+  }
+
   if (import.meta.env.VITE_FORCE_LEMMY_INSECURE) {
     return `http://${url}`;
   }
@@ -40,6 +60,11 @@ export function buildBaseClientUrl(url: string): string {
 }
 
 export function getClient(url: string, jwt?: string) {
+  if (isRedditInstance(url)) {
+    // Reddit does not need (or allow) Voyager-style host + port URLs.
+    return new RedditClient(url) as unknown as ThreadiverseClient;
+  }
+
   return new ThreadiverseClient(buildBaseClientUrl(url), {
     fetchFunction: platformFetch,
     headers: jwt

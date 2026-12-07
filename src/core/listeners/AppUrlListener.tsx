@@ -3,6 +3,9 @@ import { useEffect, useEffectEvent, useRef } from "react";
 
 import useLemmyUrlHandler from "#/features/shared/useLemmyUrlHandler";
 import { deepLinkFailed } from "#/helpers/toastMessages";
+import { useOpenNativeBrowserIfPreferred } from "#/features/shared/useNativeBrowser";
+import { openRedditMediaViewer } from "#/features/media/RedditMediaViewer";
+import { isRedditMediaHost } from "#/features/shared/redditUrl";
 import useAppToast from "#/helpers/useAppToast";
 import { useAppSelector } from "#/store";
 
@@ -18,6 +21,7 @@ export default function AppUrlListener() {
 
   const appUrlToOpen = useRef<string>(undefined);
   const presentToast = useAppToast();
+  const openNativeBrowser = useOpenNativeBrowserIfPreferred();
 
   const notReady =
     !knownInstances ||
@@ -40,7 +44,24 @@ export default function AppUrlListener() {
       throw error;
     }
 
-    if (result === "not-found") presentToast(deepLinkFailed);
+    if (result === "not-found") {
+      try {
+        const host = new URL(url).hostname;
+
+        // Reddit images and videos open in the app, not the browser.
+        if (isRedditMediaHost(host)) return openRedditMediaViewer(url);
+      } catch (_) {
+        // fall through to the browser
+      }
+
+      // Anything we cannot route in-app (images, unknown hosts) should open
+      // in a browser rather than fail with a toast.
+      try {
+        openNativeBrowser(url);
+      } catch (error) {
+        presentToast(deepLinkFailed);
+      }
+    }
   };
 
   const onAppUrlEvent = useEffectEvent(onAppUrl);

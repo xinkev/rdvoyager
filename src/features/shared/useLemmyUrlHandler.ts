@@ -10,9 +10,16 @@ import { useBuildGeneralBrowseLink } from "#/helpers/routes";
 import useAppNavigation from "#/helpers/useAppNavigation";
 import useAppToast from "#/helpers/useAppToast";
 import { useOptimizedIonRouter } from "#/helpers/useOptimizedIonRouter";
-import { buildBaseClientUrl } from "#/services/client";
+import { buildBaseClientUrl, getClient } from "#/services/client";
 import { useAppDispatch, useAppSelector } from "#/store";
 
+import { openRedditMediaViewer } from "#/features/media/RedditMediaViewer";
+import {
+  expandRedditShareLink,
+  isRedditHost,
+  isRedditMediaHost,
+  parseRedditUrl,
+} from "./redditUrl";
 import useDetermineSoftware from "./useDetermineSoftware";
 import { useLoadingIndicator } from "./useLoadingIndicator";
 import { useOpenNativeBrowserIfPreferred } from "./useNativeBrowser";
@@ -50,6 +57,7 @@ export default function useLemmyUrlHandler() {
     (state) => state.auth.connectedInstance,
   );
   const connectedInstanceUrl = buildBaseClientUrl(connectedInstance);
+  const client = getClient(connectedInstance);
   const objectByUrl = useAppSelector((state) => state.resolve.objectByUrl);
   const {
     navigateToComment,
@@ -193,6 +201,62 @@ export default function useLemmyUrlHandler() {
     return getObjectName(url, determineSoftwareFromUrl(url));
   }
 
+  /**
+   * Reddit links: map straight onto Voyager routes. No server round trip
+   * except for opaque /s/ share links and bare post ids.
+   */
+  async function handleRedditUrl(
+    url: URL,
+    e?: MouseEvent,
+  ): Promise<"success" | "not-found" | "already-there" | "aborted"> {
+    e?.preventDefault();
+    e?.stopPropagation();
+
+    let target = parseRedditUrl(url);
+
+    if (target?.type === "share") {
+      const expanded = await expandRedditShareLink(target.url);
+      target = expanded ? parseRedditUrl(expanded) : undefined;
+    }
+
+    if (!target) return "not-found";
+
+    switch (target.type) {
+      case "community":
+        router.push(buildGeneralBrowseLink(`/c/${target.name}`));
+        return "success";
+
+      case "user":
+        return navigateToUser(target.name);
+
+      case "post":
+        router.push(
+          buildGeneralBrowseLink(
+            `/c/${target.subreddit}/comments/${target.postId}`,
+          ),
+        );
+        return "success";
+
+      case "comment":
+        router.push(
+          buildGeneralBrowseLink(
+            `/c/${target.subreddit}/comments/${target.postId}/thread/${target.commentId}`,
+          ),
+        );
+        return "success";
+
+      case "post-id": {
+        const { post_view } = await client.getPost({ id: target.postId });
+        if (!post_view) return "not-found";
+
+        return navigateToPost(post_view);
+      }
+
+      default:
+        return "not-found";
+    }
+  }
+
   async function redirectToLemmyObjectIfNeeded(
     link: string,
     e?: MouseEvent,
@@ -206,6 +270,17 @@ export default function useLemmyUrlHandler() {
     const url = getUrl(link);
 
     if (!url) return "not-found";
+
+    // Direct reddit media has no post to live in: show it full screen.
+    if (isRedditMediaHost(url.hostname)) {
+      e?.preventDefault();
+      e?.stopPropagation();
+      openRedditMediaViewer(url.toString());
+
+      return "success";
+    }
+
+    if (isRedditHost(url.hostname)) return handleRedditUrl(url, e);
 
     const software = determineSoftwareFromUrl(url);
 

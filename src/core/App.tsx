@@ -53,6 +53,7 @@ import GlobalStyles from "./GlobalStyles";
 import { TabContextProvider } from "./TabContext";
 
 // preserve lexical order
+import RedditMediaViewer from "#/features/media/RedditMediaViewer";
 import OutletProvider from "#/routes/OutletProvider";
 import TabbedRoutes from "#/routes/TabbedRoutes";
 
@@ -106,6 +107,7 @@ export default function App() {
                               </OutletProvider>
                             </Auth>
                           </SharedDialogContextProvider>
+                          <RedditMediaViewer />
                           <WindowChrome />
                         </IonApp>
                       </AppToastProvider>

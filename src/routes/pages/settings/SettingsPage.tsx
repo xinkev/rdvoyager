@@ -109,18 +109,6 @@ export default function SettingsPage() {
 
         {hasErrors && <AppErrorItem />}
 
-        <IonList inset>
-          <IonItem
-            onClick={() => presentTip({ cssClass: "transparent-scroll" })}
-            button
-            detail
-          >
-            <IconBg color="color(display-p3 1 0 0)" slot="start">
-              <IonIcon icon={heart} />
-            </IconBg>
-            <IonLabel className="ion-text-nowrap">Support Voyager</IonLabel>
-          </IonItem>
-        </IonList>
 
         {getPlatform() === "web" && (
           <IonList inset>
@@ -225,14 +213,6 @@ export default function SettingsPage() {
           </IonItem>
         </IonList>
 
-        <IonList inset>
-          <IonItem routerLink="/settings/reddit-migrate" button detail>
-            <IconBg color="#ff5700" slot="start">
-              <IonIcon icon={bagCheck} />
-            </IconBg>
-            <IonLabel className="ion-text-nowrap">Migrate Subreddits</IonLabel>
-          </IonItem>
-        </IonList>
 
         <IonList inset>
           <IonItem routerLink="/settings/about" button detail>

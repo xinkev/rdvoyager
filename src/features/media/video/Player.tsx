@@ -16,6 +16,7 @@ import useShouldAutoplay from "#/core/listeners/network/useShouldAutoplay";
 import { cx } from "#/helpers/css";
 import { stopIonicTapClick } from "#/helpers/ionic";
 import { getVideoSrcForUrl } from "#/helpers/url";
+import { redditAudioFor } from "#/services/reddit/mediaRegistry";
 
 import styles from "./Player.module.css";
 
@@ -57,6 +58,7 @@ export default function Player({
   ...rest
 }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(undefined);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -69,6 +71,41 @@ export default function Player({
   const wasAutoPausedRef = useRef(false);
 
   const src = useMemo(() => getVideoSrcForUrl(potentialSrc), [potentialSrc]);
+
+  /**
+   * Reddit ships audio as a separate stream. When one is registered for this
+   * video, keep a hidden audio element locked to the video's clock.
+   */
+  const audioSrc = useMemo(
+    () => redditAudioFor(potentialSrc) ?? redditAudioFor(src),
+    [potentialSrc, src],
+  );
+
+  const syncAudio = useCallback((force = false) => {
+    const video = videoRef.current;
+    const audio = audioRef.current;
+
+    if (!video || !audio) return;
+
+    if (force || Math.abs(audio.currentTime - video.currentTime) > 0.35) {
+      audio.currentTime = video.currentTime;
+    }
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.muted = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+
+    return () => {
+      audio?.pause();
+    };
+  }, [audioSrc]);
 
   useImperativeHandle(ref, () => videoRef.current as HTMLVideoElement, []);
 
@@ -174,6 +211,7 @@ export default function Player({
         playsInline
         onPause={() => {
           setPlaying(false);
+          audioRef.current?.pause();
 
           if (!wasAutoPausedRef.current) {
             setUserPaused(true);
@@ -184,13 +222,23 @@ export default function Player({
         onPlay={() => {
           setPlaying(true);
           setUserPaused(false);
+
+          if (audioRef.current) {
+            syncAudio(true);
+            audioRef.current.muted = muted;
+            void audioRef.current.play().catch(() => undefined);
+          }
         }}
+        onSeeked={() => syncAudio(true)}
+        onSeeking={() => syncAudio(true)}
         onVolumeChange={() => {
           setMuted(!!videoRef.current?.muted);
         }}
         autoPlay={false}
         controls={controls}
         onTimeUpdate={(e: ChangeEvent<HTMLVideoElement>) => {
+          if (audioSrc) syncAudio();
+
           if (!showProgress) return;
           setProgress(e.target.currentTime / e.target.duration);
         }}
@@ -209,6 +257,9 @@ export default function Player({
           rest.onClick?.(e);
         }}
       />
+      {audioSrc && (
+        <audio ref={audioRef} src={audioSrc} loop preload="auto" hidden />
+      )}
       {showProgress && progress !== undefined && (
         <progress className={styles.progress} value={progress} />
       )}
@@ -220,6 +271,7 @@ export default function Player({
               onClick={(e) => {
                 setMuted(!muted);
                 if (videoRef.current) videoRef.current.muted = !muted;
+                if (audioRef.current) audioRef.current.muted = !muted;
 
                 e.preventDefault(); // reverse-portal
                 e.stopPropagation(); // video in comments

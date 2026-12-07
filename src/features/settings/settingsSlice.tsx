@@ -295,12 +295,9 @@ const baseState: SettingsState = {
     },
     confirmLeaveFeedPrompt: canConfigureConfirmLeaveFeedPrompt,
     defaultFeed: undefined,
-    // TODO: Enable by default in late June 2025
-    // (devices have been updated to support go.getvoyager.app links)
-    defaultShare:
-      getPlatform() === "capacitor"
-        ? OPostCommentShareType.DeepLink
-        : OPostCommentShareType.Local,
+    // Reddit build: share the plain reddit.com permalink by default. The
+    // threadiverse deep links point at Lemmy instances.
+    defaultShare: OPostCommentShareType.ApId,
     enableHapticFeedback: true,
     linkHandler: OLinkHandlerType.InApp,
     media: {
