@@ -77,6 +77,59 @@ function listingChildren(response: any): any[] {
   return response?.data?.children ?? [];
 }
 
+function searchSort(sort: string | undefined): {
+  sort: string;
+  t?: TopWindow["time"];
+} {
+  switch ((sort ?? "").toLowerCase()) {
+    case "new":
+      return { sort: "new" };
+    case "old":
+      return { sort: "new" };
+    case "hot":
+    case "active":
+    case "scaled":
+      return { sort: "hot" };
+    case "mostcomments":
+    case "comments":
+      return { sort: "comments" };
+    case "topday":
+      return { sort: "top", t: "day" };
+    case "topweek":
+      return { sort: "top", t: "week" };
+    case "topmonth":
+      return { sort: "top", t: "month" };
+    case "topyear":
+      return { sort: "top", t: "year" };
+    case "top":
+    case "topall":
+      return { sort: "top", t: "all" };
+    default:
+      return { sort: "relevance" };
+  }
+}
+
+/**
+ * Reddit comment search results are flat comments without their parent post,
+ * so build the minimal post Voyager needs to render a comment in a feed.
+ */
+function postStubFromSearchComment(comment: any): any {
+  return {
+    id: String(comment?.link_id ?? "").replace(/^t3_/, ""),
+    title: comment?.link_title ?? "",
+    permalink: comment?.permalink,
+    subreddit: comment?.subreddit,
+    author: undefined,
+    num_comments: 0,
+    score: 0,
+    ups: 0,
+    downs: 0,
+    over_18: comment?.over_18,
+    locked: false,
+    created_utc: comment?.created_utc,
+  };
+}
+
 function commentSort(sort: string | undefined): string {
   switch ((sort ?? "").toLowerCase()) {
     case "new":
@@ -480,12 +533,20 @@ export class RedditClient {
       };
     }
 
-    const response = await redditGet<any>("/search.json", {
+    const community = cleanName(payload?.community_name);
+    const isComments = type === "comments";
+    const { sort, t } = searchSort(payload?.sort);
+
+    const path = community ? `/r/${community}/search.json` : "/search.json";
+
+    const response = await redditGet<any>(path, {
       signal: options?.signal,
       query: {
         q: term,
-        type: "link",
-        sort: "relevance",
+        type: isComments ? "comment" : "link",
+        sort,
+        t,
+        restrict_sr: community ? 1 : undefined,
         limit: Math.min(payload?.limit ?? 25, LISTING_LIMIT),
         after: payload?.page_cursor ?? undefined,
         raw_json: 1,
@@ -493,9 +554,18 @@ export class RedditClient {
     });
 
     return {
-      data: listingChildren(response).map((child: any) =>
-        postViewFromReddit(child.data),
-      ),
+      data: listingChildren(response).flatMap((child: any) => {
+        if (child?.kind === "t1") {
+          return commentViewsFromReddit(
+            [child],
+            postStubFromSearchComment(child.data),
+          );
+        }
+
+        if (child?.kind === "t3") return [postViewFromReddit(child.data)];
+
+        return [];
+      }),
       next_page: response?.data?.after ?? undefined,
     };
   }

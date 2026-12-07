@@ -1,5 +1,4 @@
 import { IonBackButton, IonButtons, IonTitle, IonToolbar } from "@ionic/react";
-import { CommentView, PostView } from "threadiverse";
 
 import { receivedComments } from "#/features/comment/commentSlice";
 import { AbortLoadError, FetchFn } from "#/features/feed/Feed";
@@ -13,6 +12,7 @@ import useFeedSort, {
 import { receivedPosts } from "#/features/post/postSlice";
 import AppHeader from "#/features/shared/AppHeader";
 import { AppPage } from "#/helpers/AppPage";
+import { isComment, isPost } from "#/helpers/lemmy";
 import { useBuildGeneralBrowseLink } from "#/helpers/routes";
 import useClient from "#/helpers/useClient";
 import useRequiredParams from "#/helpers/useRequiredParams";
@@ -59,13 +59,12 @@ export default function SearchFeedResultsPage({
 
     const data = response.data as PostCommentItem[];
 
-    switch (type) {
-      case "posts":
-        dispatch(receivedPosts(data as PostView[]));
-        break;
-      case "comments":
-        dispatch(receivedComments(data as CommentView[]));
-    }
+    // Reddit ignores type=comment, so dispatch by what actually came back.
+    const posts = data.filter(isPost);
+    const comments = data.filter(isComment);
+
+    if (posts.length) dispatch(receivedPosts(posts));
+    if (comments.length) dispatch(receivedComments(comments));
 
     return {
       ...response,
