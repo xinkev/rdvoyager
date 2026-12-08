@@ -5,7 +5,10 @@ import useLemmyUrlHandler from "#/features/shared/useLemmyUrlHandler";
 import { deepLinkFailed } from "#/helpers/toastMessages";
 import { useOpenNativeBrowserIfPreferred } from "#/features/shared/useNativeBrowser";
 import { openRedditMediaViewer } from "#/features/media/RedditMediaViewer";
-import { isRedditMediaHost } from "#/features/shared/redditUrl";
+import {
+  isRedditMediaHost,
+  unwrapRedirectUrl,
+} from "#/features/shared/redditUrl";
 import useAppToast from "#/helpers/useAppToast";
 import { useAppSelector } from "#/store";
 
@@ -45,11 +48,16 @@ export default function AppUrlListener() {
     }
 
     if (result === "not-found") {
+      let target = url;
+
       try {
-        const host = new URL(url).hostname;
+        // Don't hand a Google/Facebook wrapper to the browser: it redirects
+        // right back into the app and loops.
+        target = unwrapRedirectUrl(new URL(url)).toString();
+        const host = new URL(target).hostname;
 
         // Reddit images and videos open in the app, not the browser.
-        if (isRedditMediaHost(host)) return openRedditMediaViewer(url);
+        if (isRedditMediaHost(host)) return openRedditMediaViewer(target);
       } catch (_) {
         // fall through to the browser
       }
@@ -57,7 +65,7 @@ export default function AppUrlListener() {
       // Anything we cannot route in-app (images, unknown hosts) should open
       // in a browser rather than fail with a toast.
       try {
-        openNativeBrowser(url);
+        openNativeBrowser(target);
       } catch (error) {
         presentToast(deepLinkFailed);
       }

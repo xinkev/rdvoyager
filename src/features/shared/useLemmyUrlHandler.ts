@@ -19,6 +19,7 @@ import {
   isRedditHost,
   isRedditMediaHost,
   parseRedditUrl,
+  unwrapRedirectUrl,
 } from "./redditUrl";
 import useDetermineSoftware from "./useDetermineSoftware";
 import { useLoadingIndicator } from "./useLoadingIndicator";
@@ -267,9 +268,12 @@ export default function useLemmyUrlHandler() {
      */
     forceResolveObject = false,
   ): Promise<"not-found" | "already-there" | "success" | "aborted"> {
-    const url = getUrl(link);
+    let url = getUrl(link);
 
     if (!url) return "not-found";
+
+    // Google/Facebook links wrap the destination; unwrap before routing.
+    url = unwrapRedirectUrl(url);
 
     // Direct reddit media has no post to live in: show it full screen.
     if (isRedditMediaHost(url.hostname)) {

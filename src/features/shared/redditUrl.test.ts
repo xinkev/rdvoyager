@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { isRedditMediaHost, parseRedditUrl } from "./redditUrl";
+import {
+  isRedditMediaHost,
+  parseRedditUrl,
+  unwrapRedirectUrl,
+} from "./redditUrl";
 
 const parse = (url: string) => parseRedditUrl(new URL(url));
 
@@ -85,5 +89,37 @@ describe("isRedditMediaHost", () => {
     expect(isRedditMediaHost("www.reddit.com")).toBe(false);
     expect(isRedditMediaHost("reddit.com")).toBe(false);
     expect(isRedditMediaHost("example.com")).toBe(false);
+  });
+});
+
+describe("unwrapRedirectUrl", () => {
+  const GOOGLE =
+    "https://www.google.com/url?opi=89978449&q=https://www.reddit.com/r/ask/comments/1pqn6zq/how_do_i_ask_a_girl_out_platonically/&sa=U&sqi=2&ved=2ahUKEwjGs4TT78KYAxVOiK8BHe2KGLsQFnoECCMQAQ&usg=AOvVaw2JN6vwvJiRbJJ7MUaPWtKZ";
+
+  it("unwraps a google redirect to the reddit post", () => {
+    const url = unwrapRedirectUrl(new URL(GOOGLE));
+
+    expect(url.hostname).toBe("www.reddit.com");
+    expect(parseRedditUrl(url)).toEqual({
+      type: "post",
+      subreddit: "ask",
+      postId: 3733188902,
+    });
+  });
+
+  it("unwraps a facebook redirect", () => {
+    const url = unwrapRedirectUrl(
+      new URL(
+        "https://l.facebook.com/l.php?u=https%3A%2F%2Fredd.it%2F1pqn6zq",
+      ),
+    );
+
+    expect(url.hostname).toBe("redd.it");
+  });
+
+  it("leaves ordinary links alone", () => {
+    const url = unwrapRedirectUrl(new URL("https://example.com/url?q=x"));
+
+    expect(url.hostname).toBe("example.com");
   });
 });

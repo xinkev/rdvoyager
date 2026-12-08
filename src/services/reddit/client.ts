@@ -306,12 +306,15 @@ export class RedditClient {
   async getPost(payload: any, options?: any): Promise<any> {
     const id = numberToId(payload?.id);
 
-    const response = await redditGet<any>("/api/info.json", {
+    // /api/info.json is blocked for the installed-client token (403), so read
+    // the post through the comments listing, which accepts a bare id.
+    const response = await redditGet<any>(`/comments/${id}.json`, {
       signal: options?.signal,
-      query: { id: `t3_${id}`, raw_json: 1 },
+      query: { limit: 1, raw_json: 1 },
     });
 
-    const post = listingChildren(response)[0]?.data;
+    const post = (Array.isArray(response) ? response[0] : response)?.data
+      ?.children?.[0]?.data;
 
     if (!post) throw new Error("Post not found");
 

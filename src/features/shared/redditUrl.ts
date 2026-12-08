@@ -50,9 +50,59 @@ export function isRedditMediaHost(hostname: string): boolean {
   return REDDIT_MEDIA_HOSTS.has(host) || host.endsWith(".redd.it");
 }
 
+/**
+ * Links from Google results, Facebook and reddit's own redirector wrap the
+ * real destination in a query parameter. Passing the wrapper to the browser
+ * bounces straight back into the app, so unwrap it first.
+ */
+const REDIRECT_WRAPPERS: {
+  host: (host: string) => boolean;
+  params: string[];
+}[] = [
+  {
+    // google.com/url?q=..., google.co.jp/url?q=...
+    host: (host) => /^(www\.)?google(\.[a-z]{2,3}){1,2}$/.test(host),
+    params: ["q", "url"],
+  },
+  {
+    host: (host) => /^(l|lm)\.facebook\.com$|^facebook\.com$/.test(host),
+    params: ["u"],
+  },
+  {
+    host: (host) => host === "out.reddit.com" || host === "reddit.app.link",
+    params: ["url", "q"],
+  },
+];
+
+export function unwrapRedirectUrl(url: URL, depth = 0): URL {
+  if (depth > 3) return url;
+
+  const host = url.hostname.toLowerCase();
+  const wrapper = REDIRECT_WRAPPERS.find((w) => w.host(host));
+
+  if (!wrapper) return url;
+
+  for (const param of wrapper.params) {
+    const value = url.searchParams.get(param);
+    if (!value) continue;
+
+    let inner: URL;
+    try {
+      inner = new URL(value);
+    } catch {
+      continue;
+    }
+
+    if (inner.protocol !== "http:" && inner.protocol !== "https:") continue;
+
+    return unwrapRedirectUrl(inner, depth + 1);
+  }
+
+  return url;
+}
+
 export function parseRedditUrl(url: URL): RedditUrlTarget | undefined {
   if (!isRedditHost(url.hostname)) return undefined;
-
   const parts = url.pathname.split("/").filter(Boolean);
 
   // redd.it/<id> short links
