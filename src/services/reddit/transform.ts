@@ -158,10 +158,29 @@ function postUrl(post: any): string | undefined {
   return post?.url_overridden_by_dest ?? post?.url;
 }
 
-function postBody(post: any, kind: "post" | "comment", content?: string) {
-  if (kind === "comment") return content ?? "";
+/**
+ * Reddit rich-text posts keep images as bare URLs, one per line. Voyager's
+ * markdown only renders images written as ![alt](url), so rewrite those lines
+ * or the post shows nothing but links.
+ */
+const BARE_MEDIA_LINE =
+  /^https?:\/\/(?:(?:i|preview|external-preview)\.redd\.it|[\w.-]*redd\.it)\/[^\s()]+\.(?:jpe?g|png|gif|webp)(?:\?[^\s()]*)?$/i;
 
-  return post?.selftext?.length ? post.selftext : undefined;
+function inlineBareMedia(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+
+      return BARE_MEDIA_LINE.test(trimmed) ? `![](${trimmed})` : line;
+    })
+    .join("\n");
+}
+
+function postBody(post: any, kind: "post" | "comment", content?: string) {
+  if (kind === "comment") return content ? inlineBareMedia(content) : "";
+
+  return post?.selftext?.length ? inlineBareMedia(post.selftext) : undefined;
 }
 
 export function postViewFromReddit(post: any): any {
@@ -283,7 +302,7 @@ export function commentViewsFromReddit(
 
       const mappedComment = {
         id,
-        content: data.body ?? "",
+        content: postBody(data, "comment", data.body),
         path,
         creator_id: author.id,
         post_id: postId,
