@@ -10,10 +10,18 @@ import {
   unwrapRedirectUrl,
 } from "#/features/shared/redditUrl";
 import useAppToast from "#/helpers/useAppToast";
+import { useOptimizedIonRouter } from "#/helpers/useOptimizedIonRouter";
+import {
+  clearReplaceNavigation,
+  currentDeepLinkRoot,
+  markDeepLinkRoot,
+  replaceNextNavigation,
+} from "#/helpers/deepLinkNavigation";
 import { useAppSelector } from "#/store";
 
 export default function AppUrlListener() {
   const { redirectToLemmyObjectIfNeeded } = useLemmyUrlHandler();
+  const router = useOptimizedIonRouter();
   const knownInstances = useAppSelector(
     (state) => state.instances.knownInstances,
   );
@@ -22,7 +30,9 @@ export default function AppUrlListener() {
   );
   const deepLinkReady = useAppSelector((state) => state.deepLinkReady.ready);
 
-  const appUrlToOpen = useRef<string>(undefined);
+  const appUrlToOpen = useRef<
+    { url: string; replacesHistory: boolean } | undefined
+  >(undefined);
   const presentToast = useAppToast();
   const openNativeBrowser = useOpenNativeBrowserIfPreferred();
 
@@ -32,19 +42,36 @@ export default function AppUrlListener() {
     !connectedInstance ||
     !deepLinkReady;
 
-  const onAppUrl = async (url: string) => {
+  const onAppUrl = async (url: string, replacesHistory: boolean) => {
     if (notReady) {
-      appUrlToOpen.current = url;
+      appUrlToOpen.current = { url, replacesHistory };
       return;
     }
 
     let result;
+
+    if (replacesHistory) replaceNextNavigation();
 
     try {
       result = await redirectToLemmyObjectIfNeeded(url);
     } catch (error) {
       presentToast(deepLinkFailed);
       throw error;
+    } finally {
+      // Nothing navigated (unknown host, media, error): don't leave the marker
+      // armed for the user's next in-app tap.
+      clearReplaceNavigation();
+    }
+
+    if (result === "success") {
+      // Remember the page the link opened: back there leaves the app.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          markDeepLinkRoot(
+            router.getRouteInfo()?.pathname ?? window.location.pathname,
+          ),
+        ),
+      );
     }
 
     if (result === "not-found") {
@@ -76,7 +103,9 @@ export default function AppUrlListener() {
 
   useEffect(() => {
     const listener = App.addListener("appUrlOpen", (event) => {
-      onAppUrlEvent(event.url);
+      // Launched from a link in another app: the linked page becomes the root,
+      // so back returns to that app instead of the feed.
+      onAppUrlEvent(event.url, true);
     });
 
     return () => {
@@ -88,8 +117,26 @@ export default function AppUrlListener() {
     if (notReady) return;
     if (!appUrlToOpen.current) return;
 
-    onAppUrlEvent(appUrlToOpen.current);
+    const { url, replacesHistory } = appUrlToOpen.current;
     appUrlToOpen.current = undefined;
+
+    onAppUrlEvent(url, replacesHistory);
+  }, [notReady]);
+
+  // Dev-only hook so a deeplink can be exercised in a browser.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    if (notReady) return;
+
+    const deeplink = new URLSearchParams(window.location.search).get(
+      "deeplink",
+    );
+    if (!deeplink) return;
+
+    (window as unknown as { __deepLinkRoot: unknown }).__deepLinkRoot = () =>
+      currentDeepLinkRoot();
+    window.history.replaceState(null, "", window.location.pathname);
+    onAppUrlEvent(deeplink, true);
   }, [notReady]);
 
   return null;

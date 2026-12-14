@@ -8,6 +8,8 @@ import {
   useRef,
 } from "react";
 
+import { consumeReplaceNavigation } from "./deepLinkNavigation";
+
 type OptimizedRouterRef = RefObject<UseIonRouterResult | undefined> | undefined;
 
 interface IOptimizedRouterContext {
@@ -24,8 +26,15 @@ export function useOptimizedIonRouter() {
 
   return useMemo(
     () => ({
-      push: (...args: Parameters<UseIonRouterResult["push"]>) =>
-        context.routerRef?.current?.push(...args),
+      push: (...args: Parameters<UseIonRouterResult["push"]>) => {
+        // A deeplink replaces the start page instead of stacking on it, so
+        // Android back returns to the app the link came from.
+        if (consumeReplaceNavigation()) {
+          return context.routerRef?.current?.push(args[0], "none", "replace");
+        }
+
+        return context.routerRef?.current?.push(...args);
+      },
       goBack: (...args: Parameters<UseIonRouterResult["goBack"]>) =>
         context.routerRef?.current?.goBack(...args),
       canGoBack: (...args: Parameters<UseIonRouterResult["canGoBack"]>) =>
