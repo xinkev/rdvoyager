@@ -1,214 +1,106 @@
-<p align="center">
-  <a href="https://vger.app" target="_blank" rel="noopener noreferrer">
-    <img width="160" height="160" src="./public/logo-minified.svg" alt="Voyager logo">
-  </a>
-</p>
+# rdvoyager
 
-<h1 align="center">Voyager</h1>
+A fork of [Voyager](https://github.com/aeharding/voyager) that browses Reddit
+instead of Lemmy. Android only, personal use, read-only, no login, no server.
 
-<p align="center">
-A mobile-first Lemmy web client
-</p>
+## Download
 
-<p align="center">
-<a href="https://github.com/aeharding/voyager/issues/new?assignees=&labels=bug&projects=&template=bug_report.md&title=">Report Bug</a> · <a href="https://github.com/aeharding/voyager/issues/new?assignees=&labels=enhancement&projects=&template=feature_request.md&title=">Request Feature</a> · <a href="https://github.com/aeharding/voyager/releases">Releases</a>
-</p>
+[Latest release APK](https://github.com/xinkev/rdvoyager/releases/latest)
 
-<p align="center">
-&nbsp;<a href="https://vger.app"><img src="public/badges/pwa.svg" height="45"></a>&nbsp;&#8203;&nbsp;
-<a href="https://apps.apple.com/us/app/voyager-for-lemmy/id6451429762"><img src="public/badges/ios.svg" height="45"></a>&nbsp;&nbsp;
-<a href="https://play.google.com/store/apps/details?id=app.vger.voyager"><img src="public/badges/play.svg" height="45"></a>&nbsp;&nbsp;<a href="https://f-droid.org/en/packages/app.vger.voyager/"><img src="public/badges/fdroid.png" height="45"></a>&nbsp;&nbsp;<a href="https://flathub.org/apps/app.vger.voyager"><img src="public/badges/flathub.svg" height="45"></a>
-</p>
-<p align="center">
-  <a href="https://matrix.to/#/#vger.app:matrix.org"><img src="https://img.shields.io/badge/chat-matrix-blue?style=flat-square&logo=matrix" alt="matrix chat"></a>
-  <a href="https://vger.to/lemmy.world/c/voyagerapp"><img src="https://img.shields.io/lemmy/voyagerapp@lemmy.world?style=flat-square&logo=lemmy&label=lemmy" alt="lemmy community"></a>
-</p>
-<br/>
+Uninstall the Play Store Voyager first. The package id is still
+`app.vger.voyager` and the signing key differs.
 
-<p align="center">
-  <a href="https://vger.app/" target="_blank" rel="noopener noreferrer" >
-    <img src="./public/promo.webp" alt="Voyager screenshots" width="800" height="auto">
-  </a>
-</p>
+## What works
 
-## Voyager for Lemmy
+- Front page (r/popular), subreddit feeds, hot/new/top with periods
+- Posts, comment threads, community pages, user profiles
+- Search: posts and communities, scoped to a subreddit when inside one
+- Images and GIFs inline in text posts; first image of galleries
+- Native Reddit videos inline
+- Reddit deeplinks: `reddit.com`, `www.`, `old.`, `new.`, `m.`, `np.`,
+  `redd.it`, post/comment/user links, `/r/<sub>/s/<token>` shares
+- Google/Facebook redirect wrappers unwrapped; back exits to the previous app
+  after a deeplink
+- Voyager's keyword/website blocking and the rest of its settings
 
-Voyager is an [Apollo-like](https://apolloapp.io/) open source web client for [Lemmy](https://join-lemmy.org/). It's a mobile-first app, but works great on desktop devices, too. Please feel free to try it out!
+## Known gaps
 
-**What does Voyager currently support?**
+- Read-only: no voting, commenting, saving, subscribing or inbox
+- Comments search returns posts (Reddit ignores the comment type here)
+- Gallery posts show only the first image
+- Profile tab shows the synthetic "reddit" instance, not your account
+- No local subscriptions, multiple accounts, moderation, notifications
 
-- Light/dark mode
-- View and subscribe to communities
-- Multi account support
-- Single comment thread context view
-- Upvote, downvote and reply to threads and comments
-- Interact with user profiles
-- Comment thread collapsing
-- A bunch of swipe gestures
-- Messaging, mentions and replies
-- Creating new posts (url/photo/text)
-- Deleting/editing comments
-- Deleting/editing posts
-- Swipe to hide posts
-- Saving/bookmarking
-- Favorites
-- iOS and Android themes
+## How it works
 
-**What is on the roadmap?**
+Voyager talks to a Lemmy instance through the `threadiverse` client. This fork
+replaces that client with a Reddit-backed one:
 
-- More customization
-- Native notifications and badging
-- Mod features
-- Translations
-- ...and more!
+- `src/services/reddit/api.ts` — app-only OAuth (`installed_client` grant)
+- `src/services/reddit/transform.ts` — Reddit JSON to Lemmy-shaped objects
+  (base36 ids become numbers so Voyager's routes work)
+- `src/services/reddit/client.ts` — feeds, posts, comments, communities,
+  search, profiles
+- `src/services/client.ts` — `getClient("reddit")` returns the Reddit client
+- `src/features/shared/redditUrl.ts` — Reddit URL and deeplink parsing
+- `src/features/auth/authSlice.ts` — seeds a guest "reddit" handle so the app
+  boots straight into Reddit
 
-## 💪 Mobile webapps are awesome
+Everything else is untouched Voyager.
 
-Native apps can be great, but we believe in the strengths of the web. Why use a web-based Lemmy client?
+## Credentials
 
-- **Cross-platform** Use the familiar Voyager interface on your phone, tablet, desktop computer, and more!
-- **Self-hostable** No worries about your favorite app getting taken down, and you can customize to your desire!
-- **Lightweight** No large installation bundles - and it's easy to try it out
+The API uses RedReader's public installed-app client id, the same default
+patcheddit uses. Reddit issued it to RedReader, not to this project. If it is
+revoked, the app stops working.
 
-## Deployment
+## Build
 
-### Ecosystem
-
-**For most users,** we recommend the native app available in the stores:
-
-<a href="https://apps.apple.com/us/app/voyager-for-lemmy/id6451429762"><img src="public/badges/ios.svg" height="45"></a>&nbsp;&nbsp;
-<a href="https://play.google.com/store/apps/details?id=app.vger.voyager"><img src="public/badges/play.svg" height="45"></a>&nbsp;&nbsp;<a href="https://f-droid.org/en/packages/app.vger.voyager/"><img src="public/badges/fdroid.png" height="45"></a>&nbsp;&nbsp;<a href="https://flathub.org/apps/app.vger.voyager"><img src="public/badges/flathub.svg" height="45"></a>
-
-However, if you prefer using the Progressive Web App, there are a number of folks that host it:
-
-<details>
-<summary>Community Deployments</summary>
-
-| Country          | URL                                                      | Description                                                  | Contact/Privacy                             |
-| ---------------- | -------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
-| 🇺🇸 Virginia, USA | [vger.app](https://vger.app)                             | ✅ Official Voyager PWA instance                             | [➡️](https://vger.social/u/aeharding)       |
-| 🇫🇮 Finland       | [m.lemmy.world](https://m.lemmy.world)                   | Voyager hosted by the mastodon.world team.                   | [➡️](https://mastodon.world/about)          |
-| 🇸🇬 Singapore     | [v.opnxng.com](https://v.opnxng.com)                     | Voyager hosted by Opnxng in Singapore.                       | [➡️](https://about.opnxng.com)              |
-| 🇲🇽 Mexico        | [voyager.nohost.network](https://voyager.nohost.network) | Voyager hosted by Nohost in Mexico.                          | [➡️](https://nohost.network)                |
-| 🇺🇸 USA           | [vger.thesanewriter.com](https://vger.thesanewriter.com) | Voyager hosted by the lemmy.thesanewriter.com team.          | [➡️](https://lemmy.thesanewriter.com/legal) |
-| 🇺🇸 Oregon, USA   | [m.lemmy.today](https://m.lemmy.today)                   | A fast, general purpose instance located in Oregon, USA      | [➡️](https://lemmy.today)                   |
-| 🇫🇷 France        | [v.lemmy.dbzer0.com](https://v.lemmy.dbzer0.com)         | Be Weird, Download a Car, Generate Art, Screw Copyrights     | [➡️](https://lemmy.dbzer0.com)              |
-| ?                | [v.programming.dev](https://v.programming.dev)           | A collection of programming communities                      | [➡️](https://legal.programming.dev)         |
-| 🇺🇸 Oregon, USA   | [v.lemmy.eco.br](https://v.lemmy.eco.br)                 | A fast, general purpose instance located in Oregon, USA      | [➡️](https://lemmy.eco.br)                  |
-| 🇩🇪 Germany       | [v.lemy.lol](https://v.lemy.lol)                         | Long-term, general purpose Lemmy instance.                   | [➡️](https://lemy.lol)                      |
-| 🇵🇹 Portugal      | [voyager.slrpnk.net](https://voyager.slrpnk.net)         | Sustainable future interconnected with nature and community. | [➡️](https://slrpnk.net)                    |
-| ?                | [app.thelemmy.club](https://app.thelemmy.club)           | A general Lemmy instance for all!                            | [➡️](https://thelemmy.club)                 |
-| ?                | [m.lemdro.id](https://m.lemdro.id)                       | Fully open source instance with incredible transparency.     | [➡️](https://lemdro.id)                     |
-
-> **Note**: Community deployments are **NOT** maintained by the Voyager team. They may not be synced with Voyager's source code. Please do your own research about the host servers before using them.
-
-</details>
-
-### Beta Testing
-
-Voyager maintains a beta track continuously deployed from every commit to [`refs/heads/main`](https://github.com/aeharding/voyager/commits/main)). **The beta build may break at any time.**
-
-- [iOS – Testflight](https://testflight.apple.com/join/nWLw1MBM)
-- [Android – Google Play Open Testing](https://play.google.com/apps/testing/app.vger.voyager)
-- [Web App – beta.vger.app](https://beta.vger.app)
-
-### Self-Host
-
-There are two ways you can run Voyager as a PWA in a production environment. The recommended method is using **docker**. We also support a **traditional** deployment method without docker. Read below to see how to get each method set up.
-
-#### Docker Deployment
-
-In order to host Voyager yourself you can use the provided Dockerfile to build a container with Voyager. The Docker container itself does not provide any SSL/TLS handling. You'll have to add this bit yourself.
-One could put Voyager behind popular reverse proxies with SSL Handling like Traefik, NGINX etc.
-
-> **Tip:** Use [Watchtower](https://github.com/containrrr/watchtower) to keep your deployment automatically up to date!
-
-##### Environment variables
-
-- `CUSTOM_LEMMY_SERVERS` (optional) e.g. `lemmy.world,lemmy.ml,sh.itjust.works` - a comma separated list of suggested servers. The first will be used as default view for logged out users. You can specify only one if you want.
-
-##### From source
-
-1. checkout source `git clone https://github.com/aeharding/voyager.git`
-1. go into new source dir: `cd voyager`
-1. build Docker image: `docker build . -t voyager`
-1. start container: `docker run --init --rm -it -p 5314:5314 voyager`
-
-##### Prebuilt
-
-1. pull image `docker pull ghcr.io/aeharding/voyager:latest`
-1. start container: `docker run --init --rm -it -p 5314:5314 voyager`
-
-Note: The provided Dockerfile creates a container which will eventually run Voyager as non-root user.
-
-#### Traditional Deployment
-
-While Docker makes things easier, Voyager can be hosted by any HTTP server (nginx, apache etc).
+Requires Node, pnpm, JDK 21 and the Android SDK.
 
 ```sh
-# Build from source (Or, download web artifact from Github Releases)
 pnpm install
-pnpm build
-
-# Then, serve ./dist with your favorite HTTP server - nginx, apache etc
-# (make sure 404 goes to index.html)
-# Below is a simple example for dev/testing (not recommended for production):
-npm install --global http-server
-cp dist/index.html dist/404.html # magic file for http-server
-http-server dist
+./node_modules/.bin/vite build
+./node_modules/.bin/cap sync android
 ```
 
-Optionally, you can serve a custom list of instance(s) in the `/_config` endpoint, with JSON payload of following format:
+If `cap sync` cannot write its preferences directory, copy the build by hand:
 
-```json
-{ "customServers": ["lemmy.world", "lemmy.zip"] }
+```sh
+rm -rf android/app/src/main/assets/public
+mkdir -p android/app/src/main/assets/public
+cp -R dist/. android/app/src/main/assets/public/
+rm -rf android/app/src/main/assets/public/screenshots \
+       android/app/src/main/assets/public/splash
 ```
 
-For production, serve `index.html` with `Cache-Control: no-cache` and `/assets` with a long cache period (files in assets are immutable)
+Then:
 
-## 💖 Sponsors
+```sh
+cd android
+JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+./gradlew assembleRelease
+```
 
-If you're enjoying Voyager, you can sponsor it:
+APK: `android/app/build/outputs/apk/release/app-release.apk`
 
-- [Alexander Harding](https://github.com/sponsors/aeharding)
+Release signing reads `android/key.properties` (gitignored):
 
-We would also appreciate sponsoring other contributors to Voyager. If someone helps you solve an issue or implement a feature you wanted, supporting them would help make this project and OS more sustainable.
+```
+storeFile=/path/to/keystore.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
 
-## 🧑‍💻 Contributing
+Without it the build falls back to the upstream CI keystore, which is not
+present in a normal checkout.
 
-Please check out [CONTRIBUTING.md](./CONTRIBUTING.md) for details on contributing to Voyager. Thank you! 💙
+## Risks
 
-## 🛜 Add a lemmy instance to the curated list
-
-Voyager curates Lemmy servers for sign up ([see the data](./src/features/auth/login/data/servers.ts)). If you would like to add an instance, please read the [curated servers policy](./src/features/auth/login/data/README.md).
-
-## 📲 PWA
-
-Voyager works best added to the homescreen. There are certain features that only work there, like badging and smooth page transitions.
-
-## 🦄 Stack
-
-- [React](https://react.dev/) - The library for web and native user interfaces
-- [Vite](https://vitejs.dev/) - Next Generation Frontend Tooling
-- [Ionic](https://ionicframework.com/) - The mobile SDK for the Web
-- [Virtua](https://github.com/inokawa/virtua) - A zero-config, fast and small virtual list
-- [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) - Prompt for update, Web Push Notifications and Web Share Target API
-
-## 👨‍💻 Contributors
-
-Shoutout to [@fer0n](https://github.com/fer0n) for the great logo and splashscreen! And thank you 💙 all of our contributors to the codebase:
-
-<a href="https://github.com/aeharding/voyager/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=aeharding/voyager" />
-</a>
-
-## 📄 License
-
-### Artwork
-
-- **Default Logo & Splashscreen**: CC BY-SA 4.0 &copy; [@fer0n](https://github.com/fer0n)
-- **Default Android themed icon**: CC BY-SA 4.0 &copy; [@Donno](https://github.com/Donnnno)
-
-### Code
-
-[AGPL-3.0](./LICENSE) &copy; Voyager contributors
+- Borrowed credential; could be revoked at any time.
+- Reddit's Data API migration removes access for unmigrated apps on
+  **2027-01-12**. This build may stop working then.
+- Reddit's terms do not allow reusing another app's client id. Personal use
+  only; do not distribute.
