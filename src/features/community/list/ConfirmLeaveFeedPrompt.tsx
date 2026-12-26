@@ -3,6 +3,7 @@ import { useIonAlert } from "@ionic/react";
 import { useEffect, useRef } from "react";
 
 import { setConfirmLeaveFeedPrompt } from "#/features/settings/settingsSlice";
+import { isDeepLinkRoot } from "#/helpers/deepLinkNavigation";
 import { useOptimizedIonRouter } from "#/helpers/useOptimizedIonRouter";
 import { useAppDispatch, useAppSelector } from "#/store";
 
@@ -28,6 +29,13 @@ export function ConfirmLeaveFeedPrompt() {
         // double back to dismiss alert and navigate back
         if (isAlertOpenRef.current) {
           dismissAlert();
+          next();
+          return;
+        }
+
+        // A page opened from an app link is the root of this app visit: back
+        // there should leave the app, not ask about losing feed progress.
+        if (isDeepLinkRoot(routeInfo?.pathname)) {
           next();
           return;
         }

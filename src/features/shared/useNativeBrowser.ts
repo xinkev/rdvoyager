@@ -12,11 +12,16 @@ import { isAndroid } from "#/helpers/device";
 import store from "#/store";
 
 import { shouldOpenWithInAppBrowser } from "./InAppExternalLink";
+import { isAppHandledUrl } from "./redditUrl";
 
 export default function useNativeBrowser() {
   const isDark = use(DarkContext);
 
   return async function openNativeBrowser(href: string) {
+    // We are the system handler for reddit links: sending one to the browser
+    // makes Android route it back into this app and loop forever.
+    if (isAppHandledUrl(href)) return;
+
     const state = store.getState();
 
     const { usingSystemDarkMode, pureBlack } = state.settings.appearance.dark;
@@ -67,6 +72,9 @@ export function useOpenNativeBrowserIfPreferred() {
   const _openNativeBrowser = useNativeBrowser();
 
   return async function openNativeBrowser(href: string) {
+    // Same self-handling guard as above, for the direct-browser path.
+    if (isAppHandledUrl(href)) return;
+
     if (shouldOpenWithInAppBrowser(href)) {
       _openNativeBrowser(href);
       return;

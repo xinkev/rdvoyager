@@ -2,10 +2,14 @@ import { App } from "@capacitor/app";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import useLemmyUrlHandler from "#/features/shared/useLemmyUrlHandler";
-import { deepLinkFailed } from "#/helpers/toastMessages";
+import {
+  deepLinkFailed,
+  unsupportedRedditLink,
+} from "#/helpers/toastMessages";
 import { useOpenNativeBrowserIfPreferred } from "#/features/shared/useNativeBrowser";
 import { openRedditMediaViewer } from "#/features/media/RedditMediaViewer";
 import {
+  isAppHandledUrl,
   isRedditMediaHost,
   unwrapRedirectUrl,
 } from "#/features/shared/redditUrl";
@@ -33,6 +37,9 @@ export default function AppUrlListener() {
   const appUrlToOpen = useRef<
     { url: string; replacesHistory: boolean } | undefined
   >(undefined);
+  const lastHandledUrl = useRef<{ url: string; at: number } | undefined>(
+    undefined,
+  );
   const presentToast = useAppToast();
   const openNativeBrowser = useOpenNativeBrowserIfPreferred();
 
@@ -47,6 +54,18 @@ export default function AppUrlListener() {
       appUrlToOpen.current = { url, replacesHistory };
       return;
     }
+
+    // An app that is its own link handler can bounce the same link back to
+    // itself. Ignore identical intents arriving in quick succession so a
+    // mistake cannot turn into an endless restart loop.
+    const now = Date.now();
+    if (
+      lastHandledUrl.current?.url === url &&
+      now - lastHandledUrl.current.at < 2000
+    ) {
+      return;
+    }
+    lastHandledUrl.current = { url, at: now };
 
     let result;
 
@@ -85,6 +104,13 @@ export default function AppUrlListener() {
 
         // Reddit images and videos open in the app, not the browser.
         if (isRedditMediaHost(host)) return openRedditMediaViewer(target);
+
+        // This app is the system handler for reddit hosts. Sending one to
+        // the browser makes Android route it straight back here and loop.
+        if (isAppHandledUrl(target)) {
+          presentToast(unsupportedRedditLink);
+          return;
+        }
       } catch (_) {
         // fall through to the browser
       }

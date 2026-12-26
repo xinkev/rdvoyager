@@ -326,6 +326,13 @@ export const deepLinkFailed: AppToastOptions = {
   duration: 7000,
 };
 
+export const unsupportedRedditLink: AppToastOptions = {
+  message: "This Reddit link can't be opened in the app.",
+  color: "warning",
+  position: "top",
+  duration: 3500,
+};
+
 export const privateMessageSendFailed: AppToastOptions = {
   message: "Message failed to send. Please try again",
   color: "danger",

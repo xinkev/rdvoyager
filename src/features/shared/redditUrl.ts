@@ -149,8 +149,40 @@ export async function expandRedditShareLink(
 ): Promise<URL | undefined> {
   try {
     const response = await fetch(url, { redirect: "follow", signal });
+    const expanded = new URL(response.url);
+    if (expanded.href !== url) return expanded;
+  } catch {
+    // WebView fetch is subject to CORS; Reddit's redirect sends no CORS
+    // headers, so fall through to the native HTTP client below.
+  }
+
+  try {
+    const { Capacitor, CapacitorHttp } = await import("@capacitor/core");
+    if (!Capacitor.isNativePlatform()) return undefined;
+
+    const response = await CapacitorHttp.get({
+      url,
+      responseType: "text",
+    });
+
+    if (!response.url || response.url === url) return undefined;
+
     return new URL(response.url);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * True when this app itself is a link handler for the URL's host. Passing such
+ * a URL to the system browser makes Android resolve it back to this app:
+ * appUrlOpen fires again, the app asks the browser again, and the activity
+ * restarts in a tight loop until the app is killed.
+ */
+export function isAppHandledUrl(url: string): boolean {
+  try {
+    return isRedditHost(new URL(url).hostname);
+  } catch {
+    return false;
   }
 }

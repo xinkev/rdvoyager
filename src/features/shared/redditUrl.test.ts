@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isAppHandledUrl,
   isRedditMediaHost,
   parseRedditUrl,
   unwrapRedirectUrl,
@@ -121,5 +122,18 @@ describe("unwrapRedirectUrl", () => {
     const url = unwrapRedirectUrl(new URL("https://example.com/url?q=x"));
 
     expect(url.hostname).toBe("example.com");
+  });
+});
+
+describe("isAppHandledUrl", () => {
+  it("treats reddit hosts as handled by this app", () => {
+    expect(isAppHandledUrl("https://www.reddit.com/r/Android")).toBe(true);
+    expect(isAppHandledUrl("https://redd.it/abc")).toBe(true);
+  });
+
+  it("does not claim media subdomains or other sites", () => {
+    expect(isAppHandledUrl("https://i.redd.it/abc.jpg")).toBe(false);
+    expect(isAppHandledUrl("https://example.com/")).toBe(false);
+    expect(isAppHandledUrl("not a url")).toBe(false);
   });
 });
